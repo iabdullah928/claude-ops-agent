@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Ops Agent: runs</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --text:#18202c; --muted:#677284; --line:#e2e6ec;
+          --hot:#d9480f; --warm:#c08400; --cold:#3b6ea8; --ok:#2b8a3e; --err:#c92a2a; --accent:#3451d1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 28px; background:#111827; color:#fff; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header .pill { background:#273246; padding:3px 10px; border-radius:99px; font-size:12px; color:#cfd6e4; }
+  main { padding:20px 28px; display:grid; gap:18px; grid-template-columns: minmax(0,2fr) minmax(320px,1fr); }
+  .metrics { grid-column:1/-1; display:grid; grid-template-columns:repeat(6,1fr); gap:12px; }
+  .metric { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .metric .v { font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .metric .l { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  section h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0; padding:12px 14px; border-bottom:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:500; }
+  td.num { font-variant-numeric:tabular-nums; text-align:right; }
+  tr.run { cursor:pointer; } tr.run:hover { background:#f8f9fc; } tr.sel { background:#eef2ff; }
+  .score { font-weight:600; text-transform:uppercase; font-size:12px; }
+  .score.hot { color:var(--hot); } .score.warm { color:var(--warm); } .score.cold { color:var(--cold); }
+  .status { font-size:12px; padding:2px 8px; border-radius:99px; background:#eef0f4; white-space:nowrap; }
+  .status.completed { background:#e6f4ea; color:var(--ok); } .status.error { background:#fdecec; color:var(--err); }
+  .status.awaiting_approval { background:#fff4d6; color:#8a5a00; } .status.rejected { background:#f1f1f1; color:#666; }
+  button { font:inherit; font-size:12px; border:0; border-radius:6px; padding:5px 10px; cursor:pointer; }
+  .approve { background:var(--ok); color:#fff; } .reject { background:#e9ecef; } .retry { background:var(--accent); color:#fff; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .detail { padding:14px; } .detail pre { white-space:pre-wrap; background:#f6f7f9; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:12.5px; }
+  .step { display:flex; gap:8px; padding:5px 0; border-bottom:1px dashed var(--line); font-size:13px; }
+  .step .n { flex:1; } .ok { color:var(--ok); } .bad { color:var(--err); }
+  .crm { grid-column:1/-1; }
+  .err { color:var(--err); }
+  @media (max-width: 1000px) { main { grid-template-columns:1fr; } .metrics { grid-template-columns:repeat(3,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Claude Ops Agent</h1>
+  <span class="pill" id="mode">…</span>
+  <span class="pill">Approve here or in Slack · nothing is sent before approval</span>
+  <span style="margin-left:auto" class="small"><a href="/runs.csv" style="color:#cfd6e4">Export CSV</a></span>
+</header>
+<main>
+  <div class="metrics" id="metrics"></div>
+
+  <section>
+    <h2>Runs</h2>
+    <table>
+      <thead><tr><th>Time</th><th>Lead</th><th>Score</th><th>Status</th><th class="num">Qualify</th><th class="num">Execute</th><th class="num">Cost</th><th></th></tr></thead>
+      <tbody id="runs"><tr><td colspan="8" class="muted">No runs yet. Send a test lead.</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Run detail</h2>
+    <div class="detail" id="detail"><span class="muted">Click a run.</span></div>
+  </section>
+
+  <section class="crm">
+    <h2>CRM (mock backend)</h2>
+    <div id="crm" class="detail"></div>
+  </section>
+</main>
+<script>
+let selected = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ms = (v) => v == null ? '–' : (v >= 1000 ? (v/1000).toFixed(1) + ' s' : v + ' ms');
+const usd = (v) => '$' + Number(v || 0).toFixed(4);
+
+async function act(id, action) {
+  await fetch(`/runs/${id}/${action}`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ by: 'dashboard' }) });
+  selected = id; refresh();
+}
+
+function actions(r) {
+  if (r.status === 'awaiting_approval') return `<button class="approve" onclick="event.stopPropagation();act('${r.id}','approve')">Approve</button> <button class="reject" onclick="event.stopPropagation();act('${r.id}','reject')">Reject</button>`;
+  if (r.status === 'error' && r.qualification) return `<button class="retry" onclick="event.stopPropagation();act('${r.id}','retry')">Retry</button>`;
+  return '';
+}
+
+async function refresh() {
+  const [runs, m, crm] = await Promise.all([fetch('/api/runs').then(r=>r.json()), fetch('/api/metrics').then(r=>r.json()), fetch('/api/crm').then(r=>r.json())]);
+  $('mode').textContent = m.llm_mode === 'claude' ? 'LLM: Claude (live)' : 'LLM: offline mock';
+  $('metrics').innerHTML = [
+    ['Runs', m.total], ['Completed', m.completed], ['Waiting', m.waiting], ['Error rate', (m.error_rate*100).toFixed(0) + '%'],
+    ['Avg qualify', ms(Math.round(m.avg_qualify_ms))], ['Avg cost / lead', usd(m.avg_cost_usd)],
+  ].map(([l,v]) => `<div class="metric"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  if (runs.length) $('runs').innerHTML = runs.map(r => {
+    const q = r.qualification || {};
+    return `<tr class="run ${r.id===selected?'sel':''}" onclick="selected='${r.id}';refresh()">
+      <td class="small">${new Date(r.created_at).toLocaleTimeString()}</td>
+      <td>${esc(r.lead.name)}<div class="small muted">${esc(r.lead.email)}</div></td>
+      <td><span class="score ${q.score||''}">${q.score||'–'}</span></td>
+      <td><span class="status ${r.status}">${r.status.replace('_',' ')}</span></td>
+      <td class="num">${ms(r.qualify_ms)}</td><td class="num">${ms(r.execute_ms)}</td><td class="num">${usd(r.cost_usd)}</td>
+      <td>${actions(r)}</td></tr>`;
+  }).join('');
+
+  if (selected) {
+    const r = await fetch('/api/runs/' + selected).then(x => x.json());
+    const q = r.qualification || {};
+    const calls = (r.execution && r.execution.tool_calls) || [];
+    $('detail').innerHTML = `
+      <div><b>${esc(r.lead.name)}</b> · ${esc(r.lead.company)} <span class="status ${r.status}">${r.status}</span></div>
+      <p class="small muted">${esc(r.lead.message)}</p>
+      ${r.error ? `<p class="err small"><b>Error:</b> ${esc(r.error)}</p>` : ''}
+      ${q.score ? `<p><span class="score ${q.score}">${q.score}</span> → <code>${esc(q.recommended_stage)}</code><br><span class="small">${esc(q.reason)}</span></p>
+      <pre><b>${esc(q.follow_up_subject)}</b>\n\n${esc(q.follow_up_body)}</pre>` : ''}
+      <h3 class="small muted">STEPS</h3>
+      ${r.steps.map(s => `<div class="step"><span class="${s.status==='ok'?'ok':'bad'}">${s.status==='ok'?'✓':'✗'}</span><span class="n">${esc(s.name)}<div class="small muted">${esc(s.detail).slice(0,160)}</div></span><span class="small">${ms(s.duration_ms)}</span></div>`).join('')}
+      ${calls.length ? `<h3 class="small muted">MCP TOOL CALLS</h3>` + calls.map(c => `<div class="step"><span class="${c.ok?'ok':'bad'}">${c.ok?'✓':'✗'}</span><span class="n"><code>${esc(c.tool)}</code> <span class="small muted">${esc(JSON.stringify(c.args)).slice(0,120)}</span></span></div>`).join('') : ''}
+      <p class="small muted">${r.input_tokens} in / ${r.output_tokens} out tokens · ${usd(r.cost_usd)} · decided by ${esc(r.decided_by || '–')}</p>`;
+  }
+
+  if (crm.contacts) {
+    $('crm').innerHTML = `<table><thead><tr><th>Contact</th><th>Company</th><th>Stage</th><th>Notes</th><th>Open tasks</th></tr></thead><tbody>` +
+      crm.contacts.map(c => {
+        const notes = crm.notes.filter(n => n.contact_id === c.id).length;
+        const tasks = crm.tasks.filter(t => t.contact_id === c.id).map(t => `${esc(t.title)} <span class="muted small">(due ${t.due_at})</span>`).join('<br>');
+        return `<tr><td>${esc(c.first_name)} ${esc(c.last_name)}<div class="small muted">${esc(c.email)}</div></td><td>${esc(c.company)}</td><td><code>${esc(c.stage)}</code></td><td>${notes}</td><td>${tasks || '–'}</td></tr>`;
+      }).join('') + '</tbody></table>';
+  } else {
+    $('crm').innerHTML = `<span class="muted">${esc(crm.note)}</span>`;
+  }
+}
+refresh(); setInterval(refresh, 2500);
+</script>
+</body>
+</html>
