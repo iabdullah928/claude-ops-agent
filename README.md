@@ -22,7 +22,7 @@ A new lead comes in. **Claude** qualifies it and drafts a follow-up. A human tap
 - **n8n version:** the same flow as an importable n8n workflow, using n8n's built-in Slack "send and wait for approval" node
 
 ## Stack
-Python 3.11+ · Anthropic API (Claude, tool use) · MCP Python SDK v2 (Streamable HTTP + stdio) · FastAPI · Slack Block Kit + signed interactivity · HubSpot CRM v3 API · SQLite · n8n
+Python 3.11+ · Claude Messages API (tool use, plain httpx client, no compiled deps) · MCP Python SDK v2 (Streamable HTTP + stdio) · FastAPI · Slack Block Kit + signed interactivity · HubSpot CRM v3 API · SQLite · n8n
 
 ```
 crm_mcp/server.py              MCP server: 5 CRM tools (stdio or HTTP)
@@ -34,7 +34,7 @@ agent/pipeline.py              intake → approval gate → email → CRM, with 
 agent/slack.py                 approval message, signature check, alerts
 agent/service.py               FastAPI endpoints + dashboard
 n8n/                           importable n8n workflows (main flow + error alerts)
-tests/                         20 tests: end-to-end, outage + recovery, Slack signing, HubSpot payloads
+tests/                         24 tests: end-to-end, outage + recovery, Slack signing, HubSpot payloads, Claude HTTP client
 ```
 
 ## Run it locally (5 minutes, no accounts needed)
@@ -42,7 +42,7 @@ tests/                         20 tests: end-to-end, outage + recovery, Slack si
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                                  # works as-is in offline mock mode
-pytest                                                # 20 tests
+pytest                                                # 24 tests
 
 uvicorn agent.service:create_app --factory --port 8000
 # open http://localhost:8000, then in another terminal:

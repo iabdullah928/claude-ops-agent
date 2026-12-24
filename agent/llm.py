@@ -1,4 +1,4 @@
-"""Thin wrapper around the Anthropic Messages API, plus an offline mock.
+"""Thin wrapper around the Claude Messages API (plain httpx, see claude_http.py), plus an offline mock.
 
 The mock returns responses with the same shape as the real SDK (content
 blocks, stop_reason, usage) so the rest of the code can't tell the
@@ -22,9 +22,9 @@ class LLM:
         self.settings = settings
         self.mode = settings.llm_mode
         if self.mode == "claude":
-            from anthropic import AsyncAnthropic
+            from .claude_http import ClaudeHTTP
 
-            self._client = AsyncAnthropic(api_key=settings.anthropic_api_key)
+            self._client = ClaudeHTTP(api_key=settings.anthropic_api_key)
         else:
             self._client = None
 

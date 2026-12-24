@@ -2,7 +2,11 @@
 to prove the code handles the live API's shapes, recovers from a tool error,
 and computes cost from token usage."""
 
-from anthropic.types import Message, TextBlock, ToolUseBlock, Usage
+import pytest
+
+anthropic_types = pytest.importorskip("anthropic.types", reason="optional: anthropic SDK not installed/loadable")
+Message, TextBlock, ToolUseBlock, Usage = (anthropic_types.Message, anthropic_types.TextBlock,
+                                           anthropic_types.ToolUseBlock, anthropic_types.Usage)
 
 from agent.config import Settings
 from agent.pipeline import Pipeline
