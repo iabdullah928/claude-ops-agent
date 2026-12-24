@@ -82,12 +82,15 @@ rm data/CRM_DOWN           # CRM back
 With HubSpot: set a wrong `HUBSPOT_TOKEN` and you get a real `401` alert.
 
 ## Results
-Measured on _N_ test leads with `claude-sonnet-5-6`. _Fill in from `/api/metrics` or `/runs.csv` after your demo run._
+Live run on 24 Dec 2026 with `claude-sonnet-5-6`, real HubSpot (free CRM) and Slack: the 4 sample leads sent twice (8 leads; 6 approved, 2 rejected).
 
 | Metric | Value |
 |---|---|
-| Avg time to qualify + draft | |
-| Avg time for CRM update after approval | |
-| Avg cost per lead | |
-| Error rate (excluding the forced failure) | |
-| Duplicate contacts created | 0 (find-before-create + test) |
+| Avg time to qualify + draft the email | **3.4 s** |
+| Avg time for the CRM update after approval (Claude agent, ~5 MCP tool calls) | **13.7 s** |
+| Avg Claude cost per approved lead (qualify + CRM agent) | **$0.063** |
+| Cost of a rejected lead (qualify only) | $0.009 |
+| Errors after setup | **0 / 8** |
+| Duplicate HubSpot contacts after sending the same leads twice | **0** (3 contacts; the second round found and updated them) |
+
+The two errors in the run log came before setup was finished, and both were caught, logged and alerted to `#alerts` as designed: the model rejected a forced `tool_choice` (now `auto`, with a retry), and the bot wasn't a member of `#lead-approvals` yet.
