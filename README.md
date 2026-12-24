@@ -14,11 +14,12 @@ A new lead comes in. **Claude** qualifies it and drafts a follow-up. A human tap
 
 ## What it does
 - **Webhook intake:** `POST /leads` from a web form, Zapier, Make or n8n
-- **Claude qualification:** hot / warm / cold, a reason, a recommended stage, a drafted email and a next task, returned as strict JSON through a forced tool call
+- **Claude qualification:** hot / warm / cold, a reason, a recommended stage, a drafted email and a next task, returned as strict JSON through a tool call (retried once if the model answers in prose)
 - **Human-in-the-loop approval:** a Slack message with Approve / Reject buttons. **Nothing is sent until someone approves.** Double clicks and retried callbacks can't send twice (atomic status claim).
 - **CRM updates through MCP:** after approval a Claude agent discovers the CRM tools from the MCP server and calls them: `find_contact → create_contact (only if new) → update_stage → add_note → create_task`
 - **Logging and alerts:** every step's status, duration, tokens and cost go into a run log. Failures post to `#alerts` and say whether the email was already sent. **Retry** re-runs only the failed part (the lead is never emailed twice).
-- **Dashboard:** live runs, metrics (avg time, cost per lead, error rate), MCP tool calls per run, CRM view, CSV export
+- **Email:** `EMAIL_MODE=outbox` (default) saves each approved email to `data/outbox/` so a demo never emails a real person; `EMAIL_MODE=smtp` sends through any SMTP server
+- **Lead desk dashboard:** approval queue with filters, a pipeline track per lead, Claude's assessment, the drafted email as it will be sent, every MCP tool call with its arguments, the run log with tokens and cost, approve/reject/retry, metrics, CSV export; works on a phone
 - **n8n version:** the same flow as an importable n8n workflow, using n8n's built-in Slack "send and wait for approval" node
 
 ## Stack
