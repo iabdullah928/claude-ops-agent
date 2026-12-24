@@ -1,0 +1,93 @@
+# Claude Ops Agent: lead qualification with human approval and CRM updates over MCP
+
+A new lead comes in. **Claude** qualifies it and drafts a follow-up. A human taps **Approve** in **Slack**. Then a Claude agent updates the CRM through a custom **MCP server**: contact, stage, note and task. Every step is logged with timing and cost, and any failure is posted to a Slack alerts channel and can be retried.
+
+> Own demo project built by Muhammad Abdullah. Not client work.
+
+## Demo
+▶️ **Loom (3 min):** _add link after recording_
+
+![Architecture](docs/architecture.png)
+
+![Dashboard](docs/dashboard.png)
+*Dashboard in offline mock mode: one completed run, one waiting for approval, one rejected, one failed during a simulated CRM outage (with Retry).*
+
+## What it does
+- **Webhook intake:** `POST /leads` from a web form, Zapier, Make or n8n
+- **Claude qualification:** hot / warm / cold, a reason, a recommended stage, a drafted email and a next task, returned as strict JSON through a forced tool call
+- **Human-in-the-loop approval:** a Slack message with Approve / Reject buttons. **Nothing is sent until someone approves.** Double clicks and retried callbacks can't send twice (atomic status claim).
+- **CRM updates through MCP:** after approval a Claude agent discovers the CRM tools from the MCP server and calls them: `find_contact → create_contact (only if new) → update_stage → add_note → create_task`
+- **Logging and alerts:** every step's status, duration, tokens and cost go into a run log. Failures post to `#alerts` and say whether the email was already sent. **Retry** re-runs only the failed part (the lead is never emailed twice).
+- **Dashboard:** live runs, metrics (avg time, cost per lead, error rate), MCP tool calls per run, CRM view, CSV export
+- **n8n version:** the same flow as an importable n8n workflow, using n8n's built-in Slack "send and wait for approval" node
+
+## Stack
+Python 3.11+ · Anthropic API (Claude, tool use) · MCP Python SDK v2 (Streamable HTTP + stdio) · FastAPI · Slack Block Kit + signed interactivity · HubSpot CRM v3 API · SQLite · n8n
+
+```
+crm_mcp/server.py              MCP server: 5 CRM tools (stdio or HTTP)
+crm_mcp/backends/hubspot.py    HubSpot free CRM (contacts, lifecycle stage, notes, tasks)
+crm_mcp/backends/mock.py       local SQLite CRM, so the demo runs with no accounts
+agent/qualify.py               Claude: score + draft (structured output)
+agent/executor.py              Claude agent loop: calls MCP tools after approval
+agent/pipeline.py              intake → approval gate → email → CRM, with logging/alerts/retry
+agent/slack.py                 approval message, signature check, alerts
+agent/service.py               FastAPI endpoints + dashboard
+n8n/                           importable n8n workflows (main flow + error alerts)
+tests/                         20 tests: end-to-end, outage + recovery, Slack signing, HubSpot payloads
+```
+
+## Run it locally (5 minutes, no accounts needed)
+```bash
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                                  # works as-is in offline mock mode
+pytest                                                # 20 tests
+
+uvicorn agent.service:create_app --factory --port 8000
+# open http://localhost:8000, then in another terminal:
+python scripts/send_test_lead.py all
+```
+Approve or reject from the dashboard. Without `ANTHROPIC_API_KEY` the app uses a clearly labelled **offline mock** in place of Claude. Add the key to `.env` for real Claude results and real cost numbers.
+
+### Run the MCP server as its own process
+```bash
+python -m crm_mcp.server --http --port 8765           # http://127.0.0.1:8765/mcp
+# in .env:  MCP_SERVER_URL=http://127.0.0.1:8765/mcp
+```
+The same server also works in **Claude Desktop / Claude Code** over stdio: see [`docs/claude_desktop_config.example.json`](docs/claude_desktop_config.example.json). Then ask Claude: *"Find the contact at Bright Dental and add a note that they renewed."*
+
+### Use real HubSpot
+1. Create a free HubSpot account. Go to **Settings → Integrations → Private Apps** and create an app with scopes `crm.objects.contacts.read` and `crm.objects.contacts.write`.
+2. In `.env`: `CRM_BACKEND=hubspot` and `HUBSPOT_TOKEN=pat-...`
+
+### Turn on Slack approvals
+1. At https://api.slack.com/apps, **Create New App → From scratch**.
+2. **OAuth & Permissions**: add the bot scope `chat:write`, install the app to the workspace, and copy the **Bot User OAuth Token** into `SLACK_BOT_TOKEN`. Invite the bot to `#lead-approvals`.
+3. **Basic Information**: copy the **Signing Secret** into `SLACK_SIGNING_SECRET`.
+4. Expose the service publicly (`ngrok http 8000` or `cloudflared tunnel --url http://localhost:8000`). Under **Interactivity & Shortcuts**, turn it on and set the Request URL to `https://<your-tunnel>/slack/interactions`.
+5. **Incoming Webhooks**: add one for `#alerts` and copy it into `SLACK_ALERT_WEBHOOK_URL`.
+
+### n8n version
+Import `n8n/lead-approval-workflow.json` and `n8n/error-alert-workflow.json`. Set the `AGENT_URL` variable or edit the two HTTP nodes, connect your Slack credential, and set the main workflow's error workflow to "Lead pipeline: error alert". See [`n8n/README.md`](n8n/README.md).
+
+## Show a failure (for the demo)
+With the mock CRM:
+```bash
+touch data/CRM_DOWN        # CRM "goes down"
+#   approve a lead → run fails → Slack #alerts says the email WAS sent and the CRM update failed
+rm data/CRM_DOWN           # CRM back
+#   press Retry on the dashboard → CRM updated, email not re-sent
+```
+With HubSpot: set a wrong `HUBSPOT_TOKEN` and you get a real `401` alert.
+
+## Results
+Measured on _N_ test leads with `claude-sonnet-5-6`. _Fill in from `/api/metrics` or `/runs.csv` after your demo run._
+
+| Metric | Value |
+|---|---|
+| Avg time to qualify + draft | |
+| Avg time for CRM update after approval | |
+| Avg cost per lead | |
+| Error rate (excluding the forced failure) | |
+| Duplicate contacts created | 0 (find-before-create + test) |

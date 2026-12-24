@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "crm": {
+      "command": "/ABSOLUTE/PATH/TO/claude-ops-agent/.venv/bin/python",
+      "args": ["-m", "crm_mcp.server"],
+      "env": {
+        "PYTHONPATH": "/ABSOLUTE/PATH/TO/claude-ops-agent",
+        "CRM_BACKEND": "mock",
+        "MOCK_CRM_PATH": "/ABSOLUTE/PATH/TO/claude-ops-agent/data/mock_crm.sqlite",
+        "MOCK_CRM_DOWN_FLAG": "/ABSOLUTE/PATH/TO/claude-ops-agent/data/CRM_DOWN"
+      }
+    }
+  }
+}

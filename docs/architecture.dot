@@ -1,0 +1,32 @@
+digraph G {
+  rankdir=LR; bgcolor="white"; pad=0.3; nodesep=0.45; ranksep=0.6;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, color="#c9d1dc", fillcolor="#f7f9fc", margin="0.18,0.10"];
+  edge [fontname="Helvetica", fontsize=10, color="#7b8794", fontcolor="#52606d"];
+
+  form   [label="Lead source\n(web form / Zapier / n8n)", fillcolor="#eef6ff", color="#9cc1f0"];
+  svc    [label="Agent service (FastAPI)\nPOST /leads", fillcolor="#fff7e6", color="#f0c36d"];
+  claude1[label="Claude\nqualify + draft email\n(forced JSON tool)", fillcolor="#f3eefe", color="#b9a3f0"];
+  slack  [label="Slack #approvals\nApprove / Reject buttons", fillcolor="#e9f7ef", color="#8fd0a8"];
+  human  [label="Human", shape=ellipse, fillcolor="#ffffff"];
+  mail   [label="Send email\n(outbox / SMTP)"];
+  claude2[label="Claude agent\n(tool-use loop)", fillcolor="#f3eefe", color="#b9a3f0"];
+  mcp    [label="CRM MCP server\nfind_contact · create_contact\nupdate_stage · add_note · create_task", fillcolor="#fff0f0", color="#f0a3a3"];
+  crm    [label="HubSpot\n(or mock SQLite CRM)", shape=cylinder];
+  log    [label="Run log (SQLite)\nsteps · timings · tokens · cost", shape=cylinder];
+  dash   [label="Dashboard  /  CSV export"];
+  alert  [label="Slack #alerts", fillcolor="#fdecec", color="#f0a3a3"];
+
+  form -> svc [label="webhook"];
+  svc -> claude1;
+  claude1 -> svc [label="score, reason,\ndraft", style=dashed];
+  svc -> slack [label="approval\nrequest"];
+  human -> slack [label="taps"];
+  slack -> svc [label="signed\ncallback"];
+  svc -> mail [label="on approve"];
+  svc -> claude2 [label="on approve"];
+  claude2 -> mcp [label="MCP\n(stdio / HTTP)"];
+  mcp -> crm [label="REST API"];
+  svc -> log [style=dashed];
+  log -> dash [style=dashed];
+  svc -> alert [label="any failure", color="#e03131", fontcolor="#e03131"];
+}
