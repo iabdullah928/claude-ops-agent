@@ -7,6 +7,8 @@ A new lead comes in. **Claude** qualifies it and drafts a follow-up. A human tap
 ## Demo
 ▶️ **Loom (3 min):** _add link after recording_
 
+🎬 **Demo video:** [docs/demo.mp4](docs/demo.mp4) · **Case study:** [CASE_STUDY.md](CASE_STUDY.md)
+
 ![Architecture](docs/architecture.png)
 
 ![Dashboard](docs/dashboard.png)
