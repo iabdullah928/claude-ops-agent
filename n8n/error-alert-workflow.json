@@ -1,0 +1,58 @@
+{
+  "name": "Lead pipeline: error alert",
+  "nodes": [
+    {
+      "id": "89b3e1d4-bbc4-4958-bdd2-ca9b744249dd",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "77627b62-2c8b-47eb-91e3-a2dc7b0696d2",
+      "name": "Slack #alerts",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "dc7834df-1f30-471c-8a5a-5e16d223fa03",
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#alerts",
+          "mode": "name"
+        },
+        "text": "=:rotating_light: *{{ $json.workflow.name }}* failed at *{{ $json.execution.lastNodeExecuted }}*\n{{ $json.execution.error.message }}\n{{ $json.execution.url }}",
+        "otherOptions": {}
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Slack #alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

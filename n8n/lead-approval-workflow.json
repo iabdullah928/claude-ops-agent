@@ -1,0 +1,310 @@
+{
+  "name": "Lead pipeline: Claude qualify + Slack approval + CRM via MCP",
+  "nodes": [
+    {
+      "id": "5351dddc-978f-488f-bc20-7d3929ecc3ae",
+      "name": "New lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "7fc2964c-b744-4053-9969-d49cf988c3a7",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "f23a2ff3-bdfb-4b42-8ad2-fe090de09da3",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "857a98a3-ea35-4710-831e-35a5e6486bc9",
+              "name": "agent_url",
+              "value": "http://host.docker.internal:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Set agent_url to where `uvicorn agent.service:create_app --factory` runs (a tunnel URL if n8n is in the cloud)."
+    },
+    {
+      "id": "f4f38d32-9eae-43c0-a69e-2e2b4465d195",
+      "name": "Claude: qualify lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.agent_url }}/qualify",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('New lead').item.json.body) }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "4a88bd8e-88f4-4780-82f2-017aa0c6e4bf",
+      "name": "Slack: approve?",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        660,
+        300
+      ],
+      "webhookId": "ede527ef-a111-4d35-a7a3-439b35b11e93",
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#lead-approvals",
+          "mode": "name"
+        },
+        "message": "={{ $json.slack_text }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve & send",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "942ad12e-f0cc-4262-b8e0-ceaa04414873",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "890f3cdc-64f2-489e-a12c-56116b4bfdd7",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "80902df8-a671-4bef-a72c-405459134e19",
+      "name": "Send email + update CRM (MCP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.agent_url }}/runs/{{ $('Claude: qualify lead').item.json.id }}/approve",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"by\": \"slack via n8n\"}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "851a5a60-36aa-4c6d-8f4c-2d261849013d",
+      "name": "Mark rejected",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        420
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').item.json.agent_url }}/runs/{{ $('Claude: qualify lead').item.json.id }}/reject",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"by\": \"slack via n8n\"}",
+        "options": {}
+      }
+    },
+    {
+      "id": "db867923-a976-463f-a915-6df634ae2bc0",
+      "name": "Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6dfbc7af-3b12-4846-8a04-9b3b53351a51",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "877b2e00-10c2-4190-afa8-1da0d2f8589b",
+      "name": "Fail run (triggers error workflow)",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "=Run {{ $json.id }} ended as {{ $json.status }}: {{ $json.error }}"
+      }
+    }
+  ],
+  "connections": {
+    "New lead": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Claude: qualify lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: qualify lead": {
+      "main": [
+        [
+          {
+            "node": "Slack: approve?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: approve?": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Send email + update CRM (MCP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email + update CRM (MCP)": {
+      "main": [
+        [
+          {
+            "node": "Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Completed?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fail run (triggers error workflow)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}
