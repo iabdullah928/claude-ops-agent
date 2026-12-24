@@ -4,9 +4,10 @@ and computes cost from token usage."""
 
 import pytest
 
-anthropic_types = pytest.importorskip("anthropic.types", reason="optional: anthropic SDK not installed/loadable")
-Message, TextBlock, ToolUseBlock, Usage = (anthropic_types.Message, anthropic_types.TextBlock,
-                                           anthropic_types.ToolUseBlock, anthropic_types.Usage)
+try:  # optional: on some Windows machines Application Control blocks the SDK's compiled parts
+    from anthropic.types import Message, TextBlock, ToolUseBlock, Usage
+except ImportError:
+    pytest.skip("anthropic SDK not installed or not loadable", allow_module_level=True)
 
 from agent.config import Settings
 from agent.pipeline import Pipeline
@@ -39,7 +40,8 @@ class ScriptedClaude:
 
     async def create(self, **kw):
         self.calls.append(kw)
-        if kw.get("tool_choice", {}).get("name") == "record_qualification":
+        if [t["name"] for t in kw["tools"]] == ["record_qualification"]:
+            assert kw["tool_choice"] == {"type": "auto"}
             return msg([tool(0, "record_qualification", QUAL)], "tool_use", 1200, 300)
         n = len(self.calls) - 1  # execution turn number
         if n == 1:

@@ -88,7 +88,7 @@ async def test_pipeline_runs_on_the_http_client(env, monkeypatch):
 
     def handler(req):
         body = json.loads(req.content)
-        if body.get("tool_choice", {}).get("name") == "record_qualification":
+        if [t["name"] for t in body["tools"]] == ["record_qualification"]:
             return httpx.Response(200, json=api_reply([{"type": "tool_use", "id": "t0", "name": "record_qualification", "input": q}], "tool_use"))
         step["n"] += 1
         cid = (crm.find_contacts(HOT_LEAD["email"]) or [{"id": None}])[0]["id"]
@@ -110,3 +110,32 @@ async def test_pipeline_runs_on_the_http_client(env, monkeypatch):
     assert run["status"] == "completed", run["error"]
     assert crm.find_contacts(HOT_LEAD["email"])[0]["stage"] == "sales_qualified"
     assert run["input_tokens"] > 0
+
+
+async def test_qualify_retries_when_model_skips_the_tool():
+    from agent.qualify import qualify_lead
+    q = {"score": "warm", "reason": "r", "recommended_stage": "marketing_qualified", "follow_up_subject": "s",
+         "follow_up_body": "b", "task_title": "t", "task_due_in_days": 2}
+    calls = []
+
+    def handler(req):
+        calls.append(json.loads(req.content))
+        if len(calls) == 1:  # model answers in prose (with a thinking block) instead of calling the tool
+            return httpx.Response(200, json=api_reply([{"type": "thinking", "thinking": "hmm", "signature": "sig"},
+                                                       {"type": "text", "text": "Looks warm."}]))
+        return httpx.Response(200, json=api_reply([{"type": "tool_use", "id": "t1", "name": "record_qualification", "input": q}], "tool_use"))
+
+    class L:
+        mode = "claude"
+        def __init__(self):
+            self.c = ClaudeHTTP("k", transport=httpx.MockTransport(handler))
+        async def create(self, **kw):
+            kw.setdefault("model", "m")
+            return await self.c.create(**kw)
+
+    res = await qualify_lead(L(), {"name": "A", "email": "a@b.co", "message": "hi"})
+    assert res.qualification["score"] == "warm" and len(calls) == 2
+    assert calls[0]["tool_choice"] == {"type": "auto"}
+    resent = calls[1]["messages"][1]["content"]
+    assert resent[0] == {"type": "thinking", "thinking": "hmm", "signature": "sig"}  # passed back unchanged
+    assert res.input_tokens == 20

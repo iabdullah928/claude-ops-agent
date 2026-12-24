@@ -55,8 +55,8 @@ def _text(text: str):
 
 
 def _mock_response(**kwargs):
-    tool_choice = kwargs.get("tool_choice") or {}
-    if tool_choice.get("name") == "record_qualification":
+    tool_names = [t["name"] for t in kwargs.get("tools") or []]
+    if tool_names == ["record_qualification"]:
         lead = json.loads(_first_user_text(kwargs["messages"]).split("LEAD JSON:", 1)[1])
         return NS(content=[_tool_use("record_qualification", mock_qualify(lead))], stop_reason="tool_use", usage=_usage())
     return _mock_execute_step(kwargs["messages"])

@@ -34,7 +34,7 @@ agent/pipeline.py              intake → approval gate → email → CRM, with 
 agent/slack.py                 approval message, signature check, alerts
 agent/service.py               FastAPI endpoints + dashboard
 n8n/                           importable n8n workflows (main flow + error alerts)
-tests/                         24 tests: end-to-end, outage + recovery, Slack signing, HubSpot payloads, Claude HTTP client
+tests/                         25 tests: end-to-end, outage + recovery, Slack signing, HubSpot payloads, Claude HTTP client
 ```
 
 ## Run it locally (5 minutes, no accounts needed)
@@ -42,7 +42,7 @@ tests/                         24 tests: end-to-end, outage + recovery, Slack si
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                                  # works as-is in offline mock mode
-pytest                                                # 24 tests
+pytest                                                # 25 tests
 
 uvicorn agent.service:create_app --factory --port 8000
 # open http://localhost:8000, then in another terminal:
