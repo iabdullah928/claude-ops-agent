@@ -3,136 +3,485 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claude Ops Agent: runs</title>
+<title>Lead desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E5A5F'/%3E%3Cpath d='M9 22V10h3v9.5h7V22z' fill='white'/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#f5f6f8; --card:#fff; --text:#18202c; --muted:#677284; --line:#e2e6ec;
-          --hot:#d9480f; --warm:#c08400; --cold:#3b6ea8; --ok:#2b8a3e; --err:#c92a2a; --accent:#3451d1; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:18px 28px; background:#111827; color:#fff; display:flex; align-items:center; gap:16px; }
-  header h1 { font-size:18px; margin:0; font-weight:600; }
-  header .pill { background:#273246; padding:3px 10px; border-radius:99px; font-size:12px; color:#cfd6e4; }
-  main { padding:20px 28px; display:grid; gap:18px; grid-template-columns: minmax(0,2fr) minmax(320px,1fr); }
-  .metrics { grid-column:1/-1; display:grid; grid-template-columns:repeat(6,1fr); gap:12px; }
-  .metric { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .metric .v { font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; }
-  .metric .l { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  section h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0; padding:12px 14px; border-bottom:1px solid var(--line); }
-  table { width:100%; border-collapse:collapse; }
-  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-size:12px; color:var(--muted); font-weight:500; }
-  td.num { font-variant-numeric:tabular-nums; text-align:right; }
-  tr.run { cursor:pointer; } tr.run:hover { background:#f8f9fc; } tr.sel { background:#eef2ff; }
-  .score { font-weight:600; text-transform:uppercase; font-size:12px; }
-  .score.hot { color:var(--hot); } .score.warm { color:var(--warm); } .score.cold { color:var(--cold); }
-  .status { font-size:12px; padding:2px 8px; border-radius:99px; background:#eef0f4; white-space:nowrap; }
-  .status.completed { background:#e6f4ea; color:var(--ok); } .status.error { background:#fdecec; color:var(--err); }
-  .status.awaiting_approval { background:#fff4d6; color:#8a5a00; } .status.rejected { background:#f1f1f1; color:#666; }
-  button { font:inherit; font-size:12px; border:0; border-radius:6px; padding:5px 10px; cursor:pointer; }
-  .approve { background:var(--ok); color:#fff; } .reject { background:#e9ecef; } .retry { background:var(--accent); color:#fff; }
-  .muted { color:var(--muted); } .small { font-size:12px; }
-  .detail { padding:14px; } .detail pre { white-space:pre-wrap; background:#f6f7f9; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:12.5px; }
-  .step { display:flex; gap:8px; padding:5px 0; border-bottom:1px dashed var(--line); font-size:13px; }
-  .step .n { flex:1; } .ok { color:var(--ok); } .bad { color:var(--err); }
-  .crm { grid-column:1/-1; }
-  .err { color:var(--err); }
-  @media (max-width: 1000px) { main { grid-template-columns:1fr; } .metrics { grid-template-columns:repeat(3,1fr); } }
+@font-face { font-family: "Plex"; src: url(/static/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex"; src: url(/static/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Plex"; src: url(/static/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Plex"; src: url(/static/fonts/ibm-plex-sans-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Plex Mono"; src: url(/static/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex Mono"; src: url(/static/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --bg: #EEF2F1;
+  --surface: #FFFFFF;
+  --ink: #14202B;
+  --ink-2: #3A4855;
+  --muted: #66737F;
+  --line: #D8E0DE;
+  --line-soft: #E8EDEC;
+  --brand: #0E5A5F;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #E1EFEF;
+  --ok: #1F7A4D;     --ok-soft: #E3F3EA;
+  --wait: #9A6200;   --wait-soft: #FFF1D6;
+  --bad: #B42318;    --bad-soft: #FDE8E6;
+  --off: #7A8590;    --off-soft: #EEF1F3;
+  --hot: #C2410C; --warm: #A16207; --cold: #2F6690;
+  --radius-lg: 14px; --radius: 10px; --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(20,32,43,.06), 0 6px 20px -12px rgba(20,32,43,.18);
+  font-family: "Plex", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.mono { font-family: "Plex Mono", ui-monospace, monospace; font-size: .86em; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---------- top bar ---------- */
+.top { display: flex; align-items: center; gap: 28px; padding: 14px 28px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -.01em; }
+.brand-mark { width: 26px; height: 26px; border-radius: 7px; background: var(--brand); display: grid; place-items: center; }
+.views { display: flex; gap: 4px; }
+.views button { border: 0; background: none; padding: 7px 12px; border-radius: 8px; color: var(--ink-2); font-weight: 500; }
+.views button[aria-current="page"] { background: var(--brand-soft); color: var(--brand); }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.mode { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.mode i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.mode.mock i { background: var(--wait); }
+.link-btn { font-size: 13px; color: var(--brand); text-decoration: none; font-weight: 500; }
+.link-btn:hover { text-decoration: underline; }
+
+/* ---------- metrics ---------- */
+.metrics { margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+.metric { background: var(--surface); padding: 14px 28px 16px; }
+.metric dt { font-size: 13px; color: var(--muted); }
+.metric dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.metric dd small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+
+/* ---------- layout ---------- */
+.desk { display: grid; grid-template-columns: 380px minmax(0, 1fr); min-height: calc(100vh - 140px); }
+.queue { border-right: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; position: sticky; top: 57px; height: calc(100vh - 57px); align-self: start; }
+.filters { display: flex; gap: 6px; padding: 14px 16px 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line-soft); }
+.filters button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 11px; font-size: 13px; color: var(--ink-2); }
+.filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.filters b { font-weight: 600; margin-left: 4px; }
+.list { list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; flex: 1; }
+.item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 12px 16px 12px 18px; border-left: 3px solid transparent; }
+.item:hover { background: #F6F8F8; }
+.item[aria-selected="true"] { background: var(--brand-soft); border-left-color: var(--brand); }
+.item-row { display: flex; align-items: baseline; gap: 8px; }
+.item-name { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-time { font-size: 12px; color: var(--muted); }
+.item-sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.item-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.empty { padding: 40px 24px; text-align: center; color: var(--muted); }
+.empty b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+
+/* chips */
+.score { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+.score::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.score.hot { color: var(--hot); } .score.warm { color: var(--warm); } .score.cold { color: var(--cold); }
+.status { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.status.awaiting_approval { background: var(--wait-soft); color: var(--wait); }
+.status.completed { background: var(--ok-soft); color: var(--ok); }
+.status.rejected { background: var(--off-soft); color: var(--off); }
+.status.error { background: var(--bad-soft); color: var(--bad); }
+.status.received, .status.qualified, .status.approved { background: var(--brand-soft); color: var(--brand); }
+
+/* mini track in list */
+.mini { display: flex; gap: 3px; margin-left: auto; }
+.mini span { width: 14px; height: 4px; border-radius: 2px; background: var(--line); }
+.mini .done { background: var(--ok); } .mini .now { background: var(--wait); } .mini .fail { background: var(--bad); } .mini .skip { background: var(--off-soft); }
+
+/* ---------- detail ---------- */
+.detail { padding: 28px 36px 120px; min-width: 0; }
+.detail-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.detail-head h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.02em; font-weight: 600; }
+.detail-head .who { color: var(--muted); margin-top: 4px; }
+.detail-head .who a { color: inherit; }
+.head-meta { margin-left: auto; text-align: right; font-size: 13px; color: var(--muted); }
+.head-meta .mono { color: var(--ink-2); }
+
+/* the pipeline track (the memorable element) */
+.track { margin: 26px 0 24px; padding: 20px 22px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.track ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
+.track li { position: relative; padding-top: 30px; padding-right: 10px; }
+.track li::before { content: ""; position: absolute; top: 10px; left: 0; right: 0; height: 3px; background: var(--line); }
+.track li:first-child::before { left: 10px; }
+.track li:last-child::before { right: auto; width: 0; }
+.track li.done::before { background: var(--ok); }
+.track li .dot { position: absolute; top: 2px; left: 0; width: 19px; height: 19px; border-radius: 50%; background: var(--surface); border: 3px solid var(--line); z-index: 1; display: grid; place-items: center; }
+.track li.done .dot { background: var(--ok); border-color: var(--ok); }
+.track li.now .dot { border-color: var(--wait); background: var(--wait-soft); box-shadow: 0 0 0 4px var(--wait-soft); }
+.track li.fail .dot { background: var(--bad); border-color: var(--bad); }
+.track li.skip .dot { border-style: dashed; }
+.track li .dot svg { width: 11px; height: 11px; }
+.track .label { font-weight: 600; font-size: 14px; }
+.track li.skip .label, .track li.todo .label { color: var(--muted); font-weight: 500; }
+.track .when { font-size: 13px; color: var(--muted); }
+.track .when b { color: var(--ink-2); font-weight: 500; }
+.track-error { margin-top: 16px; padding: 12px 14px; border-radius: var(--radius); background: var(--bad-soft); color: #7A1B12; display: flex; gap: 12px; align-items: flex-start; }
+.track-error p { margin: 0; flex: 1; }
+
+/* approval bar */
+.decide { position: sticky; bottom: 0; margin: 0 -36px; padding: 14px 36px; background: rgba(255,255,255,.94); backdrop-filter: blur(6px); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 12px; z-index: 3; }
+.decide p { margin: 0; flex: 1; color: var(--ink-2); }
+.btn { border: 1px solid transparent; border-radius: 9px; padding: 9px 16px; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+.btn.primary { background: var(--brand); color: var(--brand-ink); }
+.btn.primary:hover { background: #0A4A4E; }
+.btn.ghost { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.btn.ghost:hover { border-color: #B9C6C3; }
+.btn.danger-ghost { background: var(--surface); border-color: #F1C4BE; color: var(--bad); }
+.btn[disabled] { opacity: .55; cursor: progress; }
+
+/* content blocks */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 18px; }
+.panel h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.panel h2 .muted { font-weight: 400; font-size: 13px; margin-left: auto; }
+.quote { margin: 0; color: var(--ink-2); white-space: pre-wrap; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 14px 0 0; font-size: 13px; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; }
+.verdict { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.verdict .big { font-size: 20px; font-weight: 600; text-transform: capitalize; }
+.verdict .big.hot { color: var(--hot); } .verdict .big.warm { color: var(--warm); } .verdict .big.cold { color: var(--cold); }
+.stage { font-size: 13px; padding: 2px 9px; border-radius: 6px; background: var(--brand-soft); color: var(--brand); }
+
+/* the email as a letter */
+.letter { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.letter-head { padding: 10px 16px; background: #F7F9F9; border-bottom: 1px solid var(--line-soft); font-size: 13px; display: grid; grid-template-columns: 64px 1fr; gap: 2px 8px; }
+.letter-head span:nth-child(odd) { color: var(--muted); }
+.letter-body { padding: 16px 18px; white-space: pre-wrap; line-height: 1.6; max-width: 72ch; }
+
+/* tool calls */
+.calls { list-style: none; margin: 0; padding: 0; }
+.calls li { display: grid; grid-template-columns: 22px 140px minmax(0,1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line-soft); align-items: start; }
+.calls li:first-child { border-top: 0; }
+.calls .ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; margin-top: 2px; }
+.calls .ic.ok { background: var(--ok-soft); color: var(--ok); } .calls .ic.no { background: var(--bad-soft); color: var(--bad); }
+.calls .ic svg { width: 10px; height: 10px; }
+.calls .args { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; display: grid; gap: 2px; }
+.calls .arg { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
+.calls .arg .k { color: var(--muted); }
+.summary { margin: -2px 0 12px; color: var(--ink-2); padding: 10px 12px; background: var(--brand-soft); border-radius: var(--radius-sm); }
+.calls .res { font-size: 12px; color: var(--bad); margin-top: 2px; }
+
+.steps { width: 100%; border-collapse: collapse; font-size: 13px; }
+.steps th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+.steps td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+.steps td.r, .steps th.r { text-align: right; white-space: nowrap; }
+.steps .st-ok { color: var(--ok); font-weight: 500; } .steps .st-error { color: var(--bad); font-weight: 500; }
+.usage { display: flex; gap: 24px; margin-top: 12px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.usage b { color: var(--ink); font-weight: 600; }
+
+/* CRM view */
+.crm { padding: 28px; max-width: 1200px; }
+.crm h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; letter-spacing: -.01em; }
+.table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; font-size: 14px; }
+.table th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 10px 14px; background: #F7F9F9; border-bottom: 1px solid var(--line); }
+.table td { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+.table tr:last-child td { border-bottom: 0; }
+
+/* toast */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0; background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 10px; font-size: 14px; transition: opacity .2s, transform .2s; z-index: 10; max-width: 90vw; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.bad { background: var(--bad); }
+
+.back { display: none; }
+@media (max-width: 960px) {
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .metrics .metric:last-child { grid-column: span 2; }
+  .desk { grid-template-columns: 1fr; }
+  .queue { position: static; height: auto; }
+  .desk.show-detail .queue { display: none; }
+  .desk:not(.show-detail) .detail { display: none; }
+  .back { display: inline-flex; margin-bottom: 14px; }
+  .detail { padding: 20px 18px 120px; }
+  .decide { margin: 0 -18px; padding: 12px 18px; }
+  .grid2 { grid-template-columns: 1fr; }
+  .track ol { grid-template-columns: 1fr; gap: 14px; }
+  .track li { padding: 0 0 0 30px; }
+  .track li::before { top: 0; bottom: -14px; left: 8px; right: auto; width: 3px; height: auto; }
+  .track li:last-child::before { display: none; }
+  .track li .dot { top: 0; }
+  .top { padding: 12px 16px; gap: 14px; flex-wrap: wrap; }
+  .metric { padding: 12px 16px; }
+  .calls li { grid-template-columns: 22px 1fr; } .calls .args { grid-column: 2; }
+  .metric dd { font-size: 20px; } .metric dd small { display: block; margin: 0; }
+  .decide { flex-wrap: wrap; } .decide p { flex-basis: 100%; font-size: 14px; }
+  .decide .btn { flex: 1; justify-content: center; }
+  .head-meta { margin-left: 0; text-align: left; }
+  .views button { padding: 6px 10px; }
+}
+.btn { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Claude Ops Agent</h1>
-  <span class="pill" id="mode">…</span>
-  <span class="pill">Approve here or in Slack · nothing is sent before approval</span>
-  <span style="margin-left:auto" class="small"><a href="/runs.csv" style="color:#cfd6e4">Export CSV</a></span>
+<header class="top">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 12V2h2.6v7.8H12V12z" fill="#fff"/></svg></span>Lead desk</div>
+  <nav class="views" aria-label="Views">
+    <button data-view="desk" aria-current="page">Leads</button>
+    <button data-view="crm">CRM</button>
+  </nav>
+  <div class="top-right">
+    <span class="mode" id="mode"><i></i><span>Connecting…</span></span>
+    <a class="link-btn" href="/runs.csv">Export CSV</a>
+  </div>
 </header>
+
+<dl class="metrics" id="metrics" aria-label="Pipeline metrics"></dl>
+
 <main>
-  <div class="metrics" id="metrics"></div>
-
-  <section>
-    <h2>Runs</h2>
-    <table>
-      <thead><tr><th>Time</th><th>Lead</th><th>Score</th><th>Status</th><th class="num">Qualify</th><th class="num">Execute</th><th class="num">Cost</th><th></th></tr></thead>
-      <tbody id="runs"><tr><td colspan="8" class="muted">No runs yet. Send a test lead.</td></tr></tbody>
-    </table>
-  </section>
-
-  <section>
-    <h2>Run detail</h2>
-    <div class="detail" id="detail"><span class="muted">Click a run.</span></div>
-  </section>
-
-  <section class="crm">
-    <h2>CRM (mock backend)</h2>
-    <div id="crm" class="detail"></div>
-  </section>
+  <div class="desk" id="desk">
+    <aside class="queue" aria-label="Lead queue">
+      <div class="filters" id="filters" role="group" aria-label="Filter leads"></div>
+      <ul class="list" id="list" role="listbox" aria-label="Leads"></ul>
+    </aside>
+    <section class="detail" id="detail" aria-live="polite"></section>
+  </div>
+  <section class="crm" id="crm" hidden></section>
 </main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
-let selected = null;
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ms = (v) => v == null ? '–' : (v >= 1000 ? (v/1000).toFixed(1) + ' s' : v + ' ms');
-const usd = (v) => '$' + Number(v || 0).toFixed(4);
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const secs = (ms) => ms == null ? "–" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+const usd = (v) => "$" + (Number(v) || 0).toFixed(3);
+const ago = (iso) => {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return "just now"; if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+const fmtArgs = (args) => Object.entries(args || {}).map(([k, v]) => {
+  let t = typeof v === "string" ? v : JSON.stringify(v);
+  t = t.replace(/\s+/g, " ");
+  if (t.length > 110) t = t.slice(0, 110) + "…";
+  return `<span class="arg"><span class="k">${esc(k)}</span><span>${esc(t)}</span></span>`;
+}).join("");
+const fmtDetail = (d) => {
+  if (!d) return "";
+  let o = d; try { o = typeof d === "string" && d.startsWith("{") ? JSON.parse(d) : d; } catch {}
+  if (typeof o === "object") {
+    if (o.tools) return `${o.tools.length} tool calls: ${o.tools.join(", ")}`;
+    if (o.mode) return o.mode === "outbox" ? "Saved to outbox (demo mail mode)" : `Sent via ${o.mode}`;
+    return JSON.stringify(o);
+  }
+  return String(o);
+};
+const due = (n) => n === 0 ? "due today" : `due in ${n} day${n === 1 ? "" : "s"}`;
+const clock = (iso) => iso ? new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+const ICON = {
+  check: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3l2.3 2.3 4.7-5"/></svg>',
+  cross: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 3l6 6M9 3L3 9"/></svg>',
+};
+const FILTERS = [
+  ["awaiting_approval", "Needs approval"], ["completed", "Sent"], ["rejected", "Rejected"], ["error", "Failed"], ["all", "All"],
+];
+const STATUS_TEXT = { awaiting_approval: "Needs approval", completed: "Sent", rejected: "Rejected", error: "Failed", received: "Received", qualified: "Qualified", approved: "Sending…" };
 
-async function act(id, action) {
-  await fetch(`/runs/${id}/${action}`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ by: 'dashboard' }) });
-  selected = id; refresh();
+let state = { runs: [], metrics: {}, filter: "all", selected: null, detail: null, busy: false, view: "desk" };
+
+// ---- pipeline stages derived from a run ----
+function stages(run) {
+  const step = (n) => (run.steps || []).find(s => s.name === n && s.status === "ok") || (run.steps || []).filter(s => s.name === n).pop();
+  const q = step("qualify"), mail = step("send_email"), crm = (run.steps || []).filter(s => s.name === "crm_update_via_mcp").pop();
+  const failedAt = run.status === "error" ? (q && q.status === "error" ? 1 : mail && mail.status === "error" ? 3 : crm && crm.status === "error" ? 4 : run.qualification ? 2 : 1) : -1;
+  const out = [
+    { label: "Received", state: "done", when: clock(run.created_at), detail: run.lead.source || "webhook" },
+    { label: "Qualified by Claude", state: q ? (q.status === "ok" ? "done" : "fail") : "todo", when: q ? secs(q.duration_ms) : "", detail: run.qualification ? `${run.qualification.score} lead` : "" },
+    { label: "Human approval", state: "todo", when: "", detail: "" },
+    { label: "Email sent", state: mail ? (mail.status === "ok" ? "done" : "fail") : "todo", when: mail ? clock(mail.started_at) : "", detail: "" },
+    { label: "CRM updated", state: crm ? (crm.status === "ok" ? "done" : "fail") : "todo", when: crm ? secs(crm.duration_ms) : "", detail: crm && run.execution ? `${(run.execution.tool_calls || []).length} MCP calls` : "" },
+  ];
+  if (run.status === "awaiting_approval") { out[2].state = "now"; out[2].detail = "Waiting for you"; }
+  else if (run.status === "rejected") { out[2].state = "done"; out[2].detail = `Rejected by ${run.decided_by || "–"}`; out[3].state = out[4].state = "skip"; out[3].detail = out[4].detail = "Not sent"; }
+  else if (run.decided_by) { out[2].state = "done"; out[2].detail = `Approved by ${run.decided_by}`; out[2].when = clock(run.decided_at); }
+  if (failedAt >= 0 && out[failedAt].state !== "done") out[failedAt].state = "fail";
+  return out;
 }
 
-function actions(r) {
-  if (r.status === 'awaiting_approval') return `<button class="approve" onclick="event.stopPropagation();act('${r.id}','approve')">Approve</button> <button class="reject" onclick="event.stopPropagation();act('${r.id}','reject')">Reject</button>`;
-  if (r.status === 'error' && r.qualification) return `<button class="retry" onclick="event.stopPropagation();act('${r.id}','retry')">Retry</button>`;
-  return '';
+// ---- data ----
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json();
 }
-
 async function refresh() {
-  const [runs, m, crm] = await Promise.all([fetch('/api/runs').then(r=>r.json()), fetch('/api/metrics').then(r=>r.json()), fetch('/api/crm').then(r=>r.json())]);
-  $('mode').textContent = m.llm_mode === 'claude' ? 'LLM: Claude (live)' : 'LLM: offline mock';
-  $('metrics').innerHTML = [
-    ['Runs', m.total], ['Completed', m.completed], ['Waiting', m.waiting], ['Error rate', (m.error_rate*100).toFixed(0) + '%'],
-    ['Avg qualify', ms(Math.round(m.avg_qualify_ms))], ['Avg cost / lead', usd(m.avg_cost_usd)],
-  ].map(([l,v]) => `<div class="metric"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
-
-  if (runs.length) $('runs').innerHTML = runs.map(r => {
-    const q = r.qualification || {};
-    return `<tr class="run ${r.id===selected?'sel':''}" onclick="selected='${r.id}';refresh()">
-      <td class="small">${new Date(r.created_at).toLocaleTimeString()}</td>
-      <td>${esc(r.lead.name)}<div class="small muted">${esc(r.lead.email)}</div></td>
-      <td><span class="score ${q.score||''}">${q.score||'–'}</span></td>
-      <td><span class="status ${r.status}">${r.status.replace('_',' ')}</span></td>
-      <td class="num">${ms(r.qualify_ms)}</td><td class="num">${ms(r.execute_ms)}</td><td class="num">${usd(r.cost_usd)}</td>
-      <td>${actions(r)}</td></tr>`;
-  }).join('');
-
-  if (selected) {
-    const r = await fetch('/api/runs/' + selected).then(x => x.json());
-    const q = r.qualification || {};
-    const calls = (r.execution && r.execution.tool_calls) || [];
-    $('detail').innerHTML = `
-      <div><b>${esc(r.lead.name)}</b> · ${esc(r.lead.company)} <span class="status ${r.status}">${r.status}</span></div>
-      <p class="small muted">${esc(r.lead.message)}</p>
-      ${r.error ? `<p class="err small"><b>Error:</b> ${esc(r.error)}</p>` : ''}
-      ${q.score ? `<p><span class="score ${q.score}">${q.score}</span> → <code>${esc(q.recommended_stage)}</code><br><span class="small">${esc(q.reason)}</span></p>
-      <pre><b>${esc(q.follow_up_subject)}</b>\n\n${esc(q.follow_up_body)}</pre>` : ''}
-      <h3 class="small muted">STEPS</h3>
-      ${r.steps.map(s => `<div class="step"><span class="${s.status==='ok'?'ok':'bad'}">${s.status==='ok'?'✓':'✗'}</span><span class="n">${esc(s.name)}<div class="small muted">${esc(s.detail).slice(0,160)}</div></span><span class="small">${ms(s.duration_ms)}</span></div>`).join('')}
-      ${calls.length ? `<h3 class="small muted">MCP TOOL CALLS</h3>` + calls.map(c => `<div class="step"><span class="${c.ok?'ok':'bad'}">${c.ok?'✓':'✗'}</span><span class="n"><code>${esc(c.tool)}</code> <span class="small muted">${esc(JSON.stringify(c.args)).slice(0,120)}</span></span></div>`).join('') : ''}
-      <p class="small muted">${r.input_tokens} in / ${r.output_tokens} out tokens · ${usd(r.cost_usd)} · decided by ${esc(r.decided_by || '–')}</p>`;
-  }
-
-  if (crm.contacts) {
-    $('crm').innerHTML = `<table><thead><tr><th>Contact</th><th>Company</th><th>Stage</th><th>Notes</th><th>Open tasks</th></tr></thead><tbody>` +
-      crm.contacts.map(c => {
-        const notes = crm.notes.filter(n => n.contact_id === c.id).length;
-        const tasks = crm.tasks.filter(t => t.contact_id === c.id).map(t => `${esc(t.title)} <span class="muted small">(due ${t.due_at})</span>`).join('<br>');
-        return `<tr><td>${esc(c.first_name)} ${esc(c.last_name)}<div class="small muted">${esc(c.email)}</div></td><td>${esc(c.company)}</td><td><code>${esc(c.stage)}</code></td><td>${notes}</td><td>${tasks || '–'}</td></tr>`;
-      }).join('') + '</tbody></table>';
-  } else {
-    $('crm').innerHTML = `<span class="muted">${esc(crm.note)}</span>`;
-  }
+  try {
+    const [runs, metrics] = await Promise.all([api("/api/runs?limit=200"), api("/api/metrics")]);
+    state.runs = runs; state.metrics = metrics;
+    if (!state.selected && runs.length) {
+      const first = runs.find(r => r.status === "awaiting_approval") || runs[0];
+      state.selected = first.id;
+    }
+    if (state.selected && !state.busy) state.detail = await api(`/api/runs/${state.selected}`);
+    render();
+  } catch (e) { console.error(e); }
 }
-refresh(); setInterval(refresh, 2500);
+
+// ---- rendering ----
+function renderTop() {
+  const m = state.metrics, mode = $("#mode");
+  mode.classList.toggle("mock", m.llm_mode !== "claude");
+  mode.lastElementChild.textContent = m.llm_mode === "claude" ? "Claude connected" : "Offline demo mode";
+  const finished = (m.completed || 0) + (m.rejected || 0);
+  $("#metrics").innerHTML = [
+    ["Leads", m.total || 0, ""],
+    ["Waiting for approval", m.waiting || 0, ""],
+    ["Sent and logged in CRM", m.completed || 0, finished ? `of ${finished} decided` : ""],
+    ["Avg time to qualify", secs(Math.round(m.avg_qualify_ms || 0)), m.avg_execute_ms ? `CRM update ${secs(Math.round(m.avg_execute_ms))}` : ""],
+    ["Avg Claude cost per lead", usd(m.avg_cost_usd), `${Math.round((m.error_rate || 0) * 100)}% failed`],
+  ].map(([k, v, s]) => `<div class="metric"><dt>${k}</dt><dd class="num">${v}${s ? `<small>${s}</small>` : ""}</dd></div>`).join("");
+}
+
+function renderQueue() {
+  const counts = { all: state.runs.length };
+  state.runs.forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
+  $("#filters").innerHTML = FILTERS.map(([k, label]) =>
+    `<button data-filter="${k}" aria-pressed="${state.filter === k}">${label}<b class="num">${counts[k] || 0}</b></button>`).join("");
+  const runs = state.runs.filter(r => state.filter === "all" || r.status === state.filter);
+  if (!runs.length) {
+    $("#list").innerHTML = state.runs.length
+      ? `<li class="empty"><b>Nothing here</b>No leads with this status.</li>`
+      : `<li class="empty"><b>No leads yet</b>Send one with <span class="mono">python scripts/send_test_lead.py hot</span></li>`;
+    return;
+  }
+  $("#list").innerHTML = runs.map(r => {
+    const q = r.qualification || {};
+    const mini = stages(r).map(s => `<span class="${s.state}"></span>`).join("");
+    return `<li><button class="item" role="option" data-id="${r.id}" aria-selected="${r.id === state.selected}">
+      <div class="item-row"><span class="item-name">${esc(r.lead.name)}</span><span class="item-time">${ago(r.created_at)}</span></div>
+      <div class="item-sub">${esc(r.lead.company || r.lead.email)} · ${esc((r.lead.message || "").slice(0, 70))}</div>
+      <div class="item-foot">${q.score ? `<span class="score ${q.score}">${q.score}</span>` : ""}<span class="status ${r.status}">${STATUS_TEXT[r.status] || r.status}</span><span class="mini" aria-hidden="true">${mini}</span></div>
+    </button></li>`;
+  }).join("");
+}
+
+function renderDetail() {
+  const r = state.detail, el = $("#detail");
+  if (!r) { el.innerHTML = `<div class="empty"><b>Select a lead</b>Its qualification, draft email and CRM actions appear here.</div>`; return; }
+  const q = r.qualification, ex = r.execution || {}, st = stages(r);
+  const track = st.map(s => `<li class="${s.state}"><span class="dot">${s.state === "done" ? `<span style="color:#fff">${ICON.check}</span>` : s.state === "fail" ? `<span style="color:#fff">${ICON.cross}</span>` : ""}</span>
+      <div class="label">${s.label}</div><div class="when">${s.when ? `<b class="num">${esc(s.when)}</b>` : ""}${s.when && s.detail ? " · " : ""}${esc(s.detail)}</div></li>`).join("");
+  const err = r.status === "error" ? `<div class="track-error"><p><b>This run failed.</b> ${esc(r.error)}</p>${q ? `<button class="btn ghost" data-act="retry">Retry</button>` : ""}</div>` : "";
+  const calls = (ex.tool_calls || []).map(c => `<li><span class="ic ${c.ok ? "ok" : "no"}">${c.ok ? ICON.check : ICON.cross}</span>
+      <span class="mono">${esc(c.tool)}</span><div><div class="args">${fmtArgs(c.args)}</div>${c.ok ? "" : `<div class="res">${esc(c.result)}</div>`}</div></li>`).join("");
+  const steps = (r.steps || []).map(s => `<tr><td>${esc(s.name.replaceAll("_", " "))}</td><td class="st-${s.status}">${s.status === "ok" ? "OK" : "Failed"}</td>
+      <td class="muted">${esc(fmtDetail(s.detail)).slice(0, 160)}</td><td class="r num">${secs(s.duration_ms)}</td></tr>`).join("");
+
+  el.innerHTML = `
+    <button class="btn ghost back" data-act="back">Back to leads</button>
+    <div class="detail-head">
+      <div><h1>${esc(r.lead.name)}</h1>
+        <div class="who">${esc(r.lead.company || "No company")} · <a href="mailto:${esc(r.lead.email)}">${esc(r.lead.email)}</a>${r.lead.phone ? ` · ${esc(r.lead.phone)}` : ""}</div></div>
+      <div class="head-meta"><span class="status ${r.status}">${STATUS_TEXT[r.status] || r.status}</span><div style="margin-top:6px">Run <span class="mono">${r.id}</span> · ${new Date(r.created_at).toLocaleString()}</div></div>
+    </div>
+
+    <div class="track"><ol aria-label="Pipeline progress">${track}</ol>${err}</div>
+
+    <div class="grid2">
+      <div class="panel"><h2>What the lead wrote <span class="muted">${esc(r.lead.source || "")}</span></h2><p class="quote">${esc(r.lead.message)}</p></div>
+      <div class="panel"><h2>Claude's assessment</h2>${q ? `
+        <div class="verdict"><span class="big ${q.score}">${q.score}</span><span class="stage">${esc(q.recommended_stage.replaceAll("_", " "))}</span></div>
+        <p class="quote">${esc(q.reason)}</p>
+        <dl class="facts"><dt>Next task</dt><dd>${esc(q.task_title)} <span class="muted">(${due(q.task_due_in_days)})</span></dd></dl>` : `<p class="muted">Not qualified yet.</p>`}
+      </div>
+    </div>
+
+    ${q ? `<div class="panel"><h2>Follow-up email <span class="muted">${r.status === "completed" ? "Sent" : r.status === "rejected" ? "Not sent" : r.status === "awaiting_approval" ? "Draft · nothing is sent until you approve" : ""}</span></h2>
+      <div class="letter"><div class="letter-head"><span>To</span><span>${esc(r.lead.name)} &lt;${esc(r.lead.email)}&gt;</span><span>Subject</span><span>${esc(q.follow_up_subject)}</span></div>
+      <div class="letter-body">${esc(q.follow_up_body)}</div></div></div>` : ""}
+
+    ${calls ? `<div class="panel"><h2>CRM changes through MCP <span class="muted">${(ex.tool_calls || []).length} tool calls by the Claude agent</span></h2>${ex.summary ? `<p class="summary">${esc(ex.summary)}</p>` : ""}<ul class="calls">${calls}</ul></div>` : ""}
+
+    <div class="panel"><h2>Run log</h2>
+      <table class="steps"><thead><tr><th>Step</th><th>Result</th><th>Detail</th><th class="r">Time</th></tr></thead><tbody>${steps}</tbody></table>
+      <div class="usage"><span>Tokens <b class="num">${(r.input_tokens || 0).toLocaleString()}</b> in · <b class="num">${(r.output_tokens || 0).toLocaleString()}</b> out</span><span>Claude cost <b class="num">${usd(r.cost_usd)}</b></span><span>Model mode <b>${esc(r.llm_mode)}</b></span></div>
+    </div>
+
+    ${r.status === "awaiting_approval" ? `<div class="decide"><p>Approving sends this email to <b>${esc(r.lead.email)}</b> and updates the CRM.</p>
+      <button class="btn danger-ghost" data-act="reject">Reject</button><button class="btn primary" data-act="approve">Approve and send</button></div>` : ""}
+  `;
+}
+
+async function renderCRM() {
+  const el = $("#crm");
+  let crm;
+  try { crm = await api("/api/crm"); } catch { crm = { note: "Could not load the CRM." }; }
+  if (!crm.contacts) { el.innerHTML = `<h1>CRM</h1><p class="muted">${esc(crm.note)}</p>`; return; }
+  const rows = crm.contacts.map(c => {
+    const notes = crm.notes.filter(n => n.contact_id === c.id), tasks = crm.tasks.filter(t => t.contact_id === c.id);
+    return `<tr><td><b>${esc(c.first_name)} ${esc(c.last_name)}</b><div class="muted">${esc(c.email)}</div></td><td>${esc(c.company)}</td>
+      <td><span class="stage">${esc(c.stage.replaceAll("_", " "))}</span></td>
+      <td>${tasks.map(t => `${esc(t.title)} <span class="muted">due ${esc(t.due_at)}</span>`).join("<br>") || '<span class="muted">None</span>'}</td>
+      <td class="num">${notes.length}</td></tr>`;
+  }).join("");
+  el.innerHTML = `<h1>CRM</h1><p class="muted" style="margin:0 0 18px">Local CRM used in demo mode. With HubSpot connected, these records live in HubSpot.</p>
+    <table class="table"><thead><tr><th>Contact</th><th>Company</th><th>Stage</th><th>Open tasks</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function render() {
+  renderTop();
+  if (state.view === "desk") { renderQueue(); renderDetail(); }
+}
+
+function toast(msg, bad) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", 3600);
+}
+
+async function act(kind) {
+  const r = state.detail; if (!r || state.busy) return;
+  state.busy = true;
+  document.querySelectorAll(".decide .btn, .track-error .btn").forEach(b => b.disabled = true);
+  const label = { approve: "Sending email and updating the CRM…", reject: "Rejecting…", retry: "Retrying…" }[kind];
+  toast(label);
+  try {
+    const res = await api(`/runs/${r.id}/${kind}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ by: "dashboard" }) });
+    state.detail = res;
+    toast(res.status === "completed" ? "Approved. Email sent and CRM updated." : res.status === "rejected" ? "Rejected. Nothing was sent." : `Failed: ${res.error}`, res.status === "error");
+  } catch (e) { toast(`Could not ${kind}: ${e.message}`, true); }
+  state.busy = false;
+  refresh();
+}
+
+// ---- events ----
+document.addEventListener("click", (e) => {
+  const item = e.target.closest(".item");
+  if (item) { state.selected = item.dataset.id; $("#desk").classList.add("show-detail"); api(`/api/runs/${state.selected}`).then(d => { state.detail = d; render(); }); render(); return; }
+  const f = e.target.closest("[data-filter]");
+  if (f) { state.filter = f.dataset.filter; renderQueue(); return; }
+  const a = e.target.closest("[data-act]");
+  if (a) { if (a.dataset.act === "back") { $("#desk").classList.remove("show-detail"); return; } act(a.dataset.act); return; }
+  const v = e.target.closest("[data-view]");
+  if (v) {
+    state.view = v.dataset.view;
+    document.querySelectorAll("[data-view]").forEach(b => b.toggleAttribute("aria-current", b === v));
+    document.querySelectorAll("[data-view]").forEach(b => b === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+    $("#desk").hidden = state.view !== "desk"; $("#crm").hidden = state.view !== "crm";
+    if (state.view === "crm") renderCRM();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (state.view !== "desk" || e.target.closest("input, textarea")) return;
+  if (e.key !== "j" && e.key !== "k") return;
+  const ids = state.runs.filter(r => state.filter === "all" || r.status === state.filter).map(r => r.id);
+  const i = ids.indexOf(state.selected), n = ids[Math.max(0, Math.min(ids.length - 1, i + (e.key === "j" ? 1 : -1)))];
+  if (n && n !== state.selected) { state.selected = n; api(`/api/runs/${n}`).then(d => { state.detail = d; render(); }); }
+});
+
+refresh();
+setInterval(refresh, 4000);
 </script>
 </body>
 </html>

@@ -22,6 +22,7 @@ from urllib.parse import parse_qs
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .config import Settings
@@ -60,6 +61,7 @@ def create_app(pipeline: Pipeline | None = None) -> FastAPI:
     p = pipeline
     app = FastAPI(title="Claude Ops Agent", version="1.0.0")
     app.state.pipeline = p
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     def get_run(run_id: str) -> dict:
         run = p.log.get(run_id)
@@ -122,7 +124,7 @@ def create_app(pipeline: Pipeline | None = None) -> FastAPI:
 
     @app.get("/api/runs")
     def runs(limit: int = 50):
-        return p.log.list(limit)
+        return p.log.list(limit, with_steps=True)
 
     @app.get("/api/runs/{run_id}")
     def run_detail(run_id: str):

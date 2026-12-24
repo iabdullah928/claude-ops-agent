@@ -93,7 +93,8 @@ def test_validation_rejects_bad_lead(client):
 
 
 def test_dashboard_and_health(client):
-    assert "Claude Ops Agent" in client.get("/").text
+    assert "Lead desk" in client.get("/").text
+    assert client.get("/static/fonts/ibm-plex-sans-latin-400-normal.woff2").status_code == 200
     assert client.get("/health").json()["llm_mode"] == "mock"
     assert client.get("/api/crm").json()["contacts"]
 

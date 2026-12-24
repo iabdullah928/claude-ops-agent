@@ -132,9 +132,18 @@ class RunLog:
         run["steps"] = [dict(r) for r in self.db.execute("SELECT * FROM steps WHERE run_id=? ORDER BY id", (run_id,))]
         return run
 
-    def list(self, limit: int = 50) -> list[dict]:
+    def list(self, limit: int = 50, with_steps: bool = False) -> list[dict]:
         rows = self.db.execute("SELECT * FROM runs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))
-        return [self._row(r) for r in rows]
+        runs = [self._row(r) for r in rows]
+        if with_steps and runs:
+            ids = [r["id"] for r in runs]
+            marks = ",".join("?" * len(ids))
+            by_run: dict[str, list] = {}
+            for st in self.db.execute(f"SELECT run_id, name, status, started_at, duration_ms FROM steps WHERE run_id IN ({marks}) ORDER BY id", ids):
+                by_run.setdefault(st["run_id"], []).append(dict(st))
+            for r in runs:
+                r["steps"] = by_run.get(r["id"], [])
+        return runs
 
     def metrics(self) -> dict:
         r = self.db.execute(
